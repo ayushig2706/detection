@@ -1,0 +1,11 @@
+
+
+# requirements.txt
+transformers==4.45.0
+torch
+pandas
+numpy
+scikit-learn
+peft
+datasets
+regex

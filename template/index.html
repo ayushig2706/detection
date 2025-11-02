@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Abusive Comment Restriction Demo</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .container { max-width: 600px; margin: 0 auto; }
+        #comment-input { width: 100%; padding: 12px; box-sizing: border-box; margin-bottom: 15px; border: 1px solid #ccc; border-radius: 4px; }
+        #submit-btn { padding: 10px 20px; background-color: #4CAF50; color: white; border: none; cursor: pointer; border-radius: 4px; }
+        #submit-btn:disabled { background-color: #aaa; cursor: not-allowed; }
+
+        /* --- STYLES FOR THE WARNING BOX (BASED ON IMAGE) --- */
+        #output-message {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 6px;
+            font-weight: bold;
+            display: none; /* Initially hidden */
+        }
+        .warning-abusive {
+            background-color: #ffe0e0; /* Light Red/Pink */
+            border: 1px solid #c00;
+            color: #c00; /* Dark Red Text */
+        }
+        .success-clean {
+            background-color: #e0ffe0; /* Light Green */
+            border: 1px solid #0c0;
+            color: #080;
+        }
+        /* Style for the button when submission is blocked */
+        .blocked-button {
+            background-color: #cc0000 !important; /* Red */
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Abusive Comment Restriction Demo</h1>
+        <p>Type a comment below. If abusive content is detected upon submission, the post will be restricted.</p>
+        
+        <form id="comment-form">
+            <textarea id="comment-input" name="comment" rows="4" placeholder="Enter your comment here..."></textarea><br>
+            <button type="submit" id="submit-btn">POST COMMENT</button>
+        </form>
+
+        <div id="output-message"></div>
+    </div>
+
+    <script>
+        const form = document.getElementById('comment-form');
+        const input = document.getElementById('comment-input');
+        const button = document.getElementById('submit-btn');
+        const outputDiv = document.getElementById('output-message');
+
+        function handleSubmit(event) {
+            event.preventDefault(); // Stop default form submission
+            
+            const comment = input.value.trim();
+            outputDiv.style.display = 'none'; // Hide previous message
+            outputDiv.className = '';
+            button.classList.remove('blocked-button'); // Reset button color
+
+            if (!comment) {
+                outputDiv.textContent = "Please enter a comment before posting.";
+                outputDiv.style.display = 'block';
+                outputDiv.classList.add('warning-abusive'); // Use red style for empty error
+                return;
+            }
+
+            // Temporarily disable button to prevent double-clicks
+            button.disabled = true;
+
+            // Call the Flask API
+            fetch('/predict', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ comment: comment })
+            })
+            .then(response => response.json())
+            .then(data => {
+                button.disabled = false; // Re-enable button
+
+                // --- IN-PAGE WARNING LOGIC ---
+                if (data.block_post) {
+                    // This is the core restriction logic
+                    outputDiv.textContent = "🚨 POST RESTRICTED: " + data.message + " Please edit your comment.";
+                    outputDiv.classList.add('warning-abusive');
+                    button.classList.add('blocked-button'); // Change button color to red
+                    
+                    // Prevent submission even if the user finds a way to force it
+                    form.onsubmit = (e) => e.preventDefault(); 
+                } else {
+                    // Message is clean or uncertain
+                    outputDiv.textContent = "✅ Message successfully sent! Status: " + data.status;
+                    outputDiv.classList.add('success-clean');
+                    input.value = ''; // Clear input on successful post (simulated)
+
+                    // Allow normal form submission (simulated)
+                    form.onsubmit = null; 
+                }
+                outputDiv.style.display = 'block';
+            })
+            .catch(error => {
+                button.disabled = false;
+                outputDiv.textContent = 'FATAL ERROR: Could not connect to the model server.';
+                outputDiv.classList.add('warning-abusive');
+                outputDiv.style.display = 'block';
+                console.error('Fetch error:', error);
+            });
+        }
+
+        // Attach the custom submission handler to the form
+        form.addEventListener('submit', handleSubmit);
+    </script>
+</body>
+</html>
